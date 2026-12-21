@@ -1,0 +1,297 @@
+<Window x:Class="CypherOverlay.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CypherOverlay"
+        Width="460"
+        Height="560"
+        MinWidth="340"
+        MinHeight="320"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip">
+    <Border Background="{StaticResource BgPrimary}"
+            BorderBrush="{StaticResource BorderBrushSubtle}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Margin="4">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" BlurRadius="16" ShadowDepth="4" Opacity="0.5"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- Header -->
+                <RowDefinition Height="Auto"/> <!-- Collapsible Settings Drawer -->
+                <RowDefinition Height="Auto"/> <!-- Collapsible History Drawer -->
+                <RowDefinition Height="*"/>    <!-- Chat Messages -->
+                <RowDefinition Height="Auto"/> <!-- Image / OCR Attachment Preview -->
+                <RowDefinition Height="Auto"/> <!-- Input Area -->
+                <RowDefinition Height="Auto"/> <!-- Status Bar -->
+            </Grid.RowDefinitions>
+
+            <!-- 1. HEADER -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource BgSecondary}"
+                    CornerRadius="11,11,0,0"
+                    Padding="10,7"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+                        <Ellipse x:Name="StealthDot" Width="8" Height="8" Fill="{StaticResource SuccessBrush}" Margin="0,0,7,0"/>
+                        <TextBlock Text="CypherOverlay"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontWeight="SemiBold"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ModelBadge"
+                                   Text="gpt-4o-mini"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="10.5"
+                                   Margin="8,1,0,0"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                        <Button Content="📸" ToolTip="Chụp vùng &amp; OCR (Alt+Shift+S)"
+                                Style="{StaticResource IconBtn}" Click="CaptureBtn_Click"/>
+                        <Button x:Name="StealthBtn" Content="🛡" ToolTip="Bật/tắt WDA_EXCLUDEFROMCAPTURE 0x11 (Alt+Shift+C)"
+                                Style="{StaticResource IconBtn}" Click="StealthBtn_Click"/>
+                        <Button Content="🕘" ToolTip="Lịch sử phiên"
+                                Style="{StaticResource IconBtn}" Click="HistoryToggleBtn_Click"/>
+                        <Button Content="⚙" ToolTip="Cài đặt API (BYOK / DPAPI)"
+                                Style="{StaticResource IconBtn}" Click="SettingsToggleBtn_Click"/>
+                        <Button Content="—" ToolTip="Ẩn overlay (Alt+Shift+O)"
+                                Style="{StaticResource IconBtn}" Click="HideBtn_Click"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 2. SETTINGS DRAWER -->
+            <Border x:Name="SettingsPanel"
+                    Grid.Row="1"
+                    Visibility="Collapsed"
+                    Background="#F0161924"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,10">
+                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Cấu hình AI (OpenAI-compatible · BYOK)"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+
+                        <TextBlock Text="Base URL" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                        <TextBox x:Name="BaseUrlBox" Style="{StaticResource DarkTextBox}" Margin="0,2,0,6"
+                                 ToolTip="Ví dụ: https://api.openai.com/v1 hoặc http://localhost:11434/v1"/>
+
+                        <TextBlock Text="Model" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                        <TextBox x:Name="ModelBox" Style="{StaticResource DarkTextBox}" Margin="0,2,0,6"/>
+
+                        <TextBlock Text="API Key (mã hóa cục bộ bằng Windows DPAPI)" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                        <PasswordBox x:Name="ApiKeyBox"
+                                     Background="{StaticResource BgInput}"
+                                     Foreground="{StaticResource TextPrimary}"
+                                     CaretBrush="{StaticResource TextPrimary}"
+                                     BorderBrush="{StaticResource BorderBrushSubtle}"
+                                     BorderThickness="1"
+                                     Padding="8,5"
+                                     Margin="0,2,0,6"/>
+
+                        <TextBlock Text="System Prompt" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                        <TextBox x:Name="SystemPromptBox" Style="{StaticResource DarkTextBox}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="72"
+                                 Margin="0,2,0,6"/>
+
+                        <Grid Margin="0,2,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <TextBlock Text="Ngôn ngữ OCR" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                                <ComboBox x:Name="OcrLangCombo" Margin="0,2,0,0" FontSize="11.5"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock x:Name="DelayLabel" Text="Auto-type delay: 12 ms" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                                <Slider x:Name="AutoTypeDelaySlider" Minimum="0" Maximum="60" Value="12"
+                                        ValueChanged="AutoTypeDelaySlider_ValueChanged" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,2,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <TextBlock x:Name="JpegLabel" Text="JPEG Quality: 82" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                                <Slider x:Name="JpegQualitySlider" Minimum="30" Maximum="100" Value="82"
+                                        ValueChanged="JpegQualitySlider_ValueChanged" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock x:Name="OpacityLabel" Text="Độ mờ: 96%" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                                <Slider x:Name="OpacitySlider" Minimum="0.4" Maximum="1.0" Value="0.96"
+                                        ValueChanged="OpacitySlider_ValueChanged" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <CheckBox x:Name="SendImageCheck"
+                                  Content="Gửi kèm ảnh JPEG (Vision API) khi chụp vùng"
+                                  Foreground="{StaticResource TextPrimary}" FontSize="11.5" Margin="0,2,0,4"/>
+                        <CheckBox x:Name="NoActivateCheck"
+                                  Content="Chế độ không cướp focus (WS_EX_NOACTIVATE)"
+                                  Foreground="{StaticResource TextPrimary}" FontSize="11.5" Margin="0,0,0,8"/>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Đóng" Style="{StaticResource IconBtn}" Margin="0,0,6,0"
+                                    Click="SettingsToggleBtn_Click"/>
+                            <Button Content="Lưu cài đặt" Style="{StaticResource PrimaryBtn}"
+                                    Click="SaveSettingsBtn_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- 3. HISTORY DRAWER -->
+            <Border x:Name="HistoryPanel"
+                    Grid.Row="2"
+                    Visibility="Collapsed"
+                    Background="#F0161924"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="0,0,0,1"
+                    Padding="10,8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock Text="Lịch sử phiên cục bộ" Foreground="{StaticResource TextPrimary}"
+                                   FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button Content="+ Phiên mới" Style="{StaticResource IconBtn}" Click="NewSessionBtn_Click"/>
+                            <Button Content="Xóa" Foreground="{StaticResource DangerBrush}" Style="{StaticResource IconBtn}" Click="DeleteSessionBtn_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ListBox x:Name="HistoryList"
+                             MaxHeight="150"
+                             Background="{StaticResource BgInput}"
+                             Foreground="{StaticResource TextPrimary}"
+                             BorderBrush="{StaticResource BorderBrushSubtle}"
+                             BorderThickness="1"
+                             DisplayMemberPath="DisplayLine"
+                             MouseDoubleClick="HistoryList_MouseDoubleClick"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. CHAT TRANSCRIPT -->
+            <ScrollViewer x:Name="ChatScroll"
+                          Grid.Row="3"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="10,8">
+                <ItemsControl x:Name="MessagesItems">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,8"
+                                    Padding="10,8"
+                                    CornerRadius="8"
+                                    Background="{Binding BubbleBackground}"
+                                    BorderBrush="{Binding BubbleBorder}"
+                                    BorderThickness="1"
+                                    HorizontalAlignment="{Binding Alignment}">
+                                <StackPanel MaxWidth="390">
+                                    <DockPanel Margin="0,0,0,3">
+                                        <TextBlock Text="{Binding RoleLabel}"
+                                                   Foreground="{Binding RoleColor}"
+                                                   FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding TimeLabel}"
+                                                   Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="9.5" Margin="8,1,0,0"
+                                                   DockPanel.Dock="Right"/>
+                                    </DockPanel>
+                                    <TextBox Text="{Binding Content, Mode=OneWay}"
+                                             IsReadOnly="True"
+                                             TextWrapping="Wrap"
+                                             Background="Transparent"
+                                             Foreground="{StaticResource TextPrimary}"
+                                             BorderThickness="0"
+                                             Padding="0"
+                                             FontSize="12.5"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 5. ATTACHMENT PREVIEW BAR -->
+            <Border x:Name="AttachmentBar"
+                    Grid.Row="4"
+                    Visibility="Collapsed"
+                    Background="{StaticResource BgSecondary}"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="10,6">
+                <DockPanel>
+                    <Image x:Name="AttachmentThumb" Height="42" Margin="0,0,8,0" Stretch="Uniform"/>
+                    <Button Content="✕" Style="{StaticResource IconBtn}" DockPanel.Dock="Right"
+                            VerticalAlignment="Center" Click="ClearAttachmentBtn_Click"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="AttachmentInfo" Foreground="{StaticResource TextPrimary}" FontSize="11"/>
+                        <TextBlock x:Name="OcrInfo" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 6. INPUT BAR -->
+            <Border Grid.Row="5"
+                    Background="{StaticResource BgSecondary}"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="10,8">
+                <StackPanel>
+                    <TextBox x:Name="PromptBox"
+                             Style="{StaticResource DarkTextBox}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="46"
+                             MaxHeight="120"
+                             VerticalScrollBarVisibility="Auto"
+                             PreviewKeyDown="PromptBox_PreviewKeyDown"/>
+                    <DockPanel Margin="0,6,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <Button Content="📋 Sao chép" Style="{StaticResource IconBtn}"
+                                    ToolTip="Sao chép câu trả lời cuối"
+                                    Click="CopyLastBtn_Click"/>
+                            <Button Content="⌨ Tự gõ" Style="{StaticResource IconBtn}"
+                                    ToolTip="SendInput câu trả lời cuối (Alt+Shift+T · ESC dừng)"
+                                    Click="AutoTypeLastBtn_Click"/>
+                            <Button Content="＋ Mới" Style="{StaticResource IconBtn}"
+                                    ToolTip="Tạo phiên chat mới"
+                                    Click="NewSessionBtn_Click"/>
+                        </StackPanel>
+
+                        <Button x:Name="SendBtn"
+                                Content="Gửi"
+                                Style="{StaticResource PrimaryBtn}"
+                                DockPanel.Dock="Right"
+                                Click="SendBtn_Click"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 7. STATUS BAR -->
+            <Border Grid.Row="6"
+                    Background="#CC0E1017"
+                    CornerRadius="0,0,11,11"
+                    Padding="10,4">
+                <DockPanel>
+                    <TextBlock x:Name="StatusText"
+                               Text="Sẵn sàng · Alt+Shift+O ẩn/hiện · Alt+Shift+S chụp OCR"
+                               Foreground="{StaticResource TextSecondary}"
+                               FontSize="10"
+                               TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
