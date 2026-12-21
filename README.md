@@ -87,3 +87,4 @@ Mở biểu tượng `⚙` trên thanh tiêu đề:
 `Windows.Media.Ocr` dùng gói ngôn ngữ OCR cài sẵn trên Windows. Nếu muốn OCR tiếng Anh/tiếng Việt tốt hơn, vào **Windows Settings → Time & Language → Language & region** và đảm bảo đã cài gói ngôn ngữ tương ứng.
 # CypherOverlay
 # CypherOverlay
+# CypherOverlay
