@@ -17,6 +17,8 @@ public static class Win32Interop
     // Window Messages
     public const int WM_HOTKEY = 0x0312;
     public const int WM_MOUSEACTIVATE = 0x0021;
+    public const int WM_DISPLAYCHANGE = 0x007E;
+    public const int WM_DPICHANGED = 0x02E0;
     public const int MA_ACTIVATE = 1;
     public const int MA_NOACTIVATE = 3;
 
@@ -32,9 +34,18 @@ public static class Win32Interop
     public const uint MOD_NOREPEAT = 0x4000;
 
     // Virtual Keys
-    public const int VK_ESCAPE = 0x1B;
-    public const int VK_RETURN = 0x0D;
     public const int VK_TAB = 0x09;
+    public const int VK_RETURN = 0x0D;
+    public const int VK_SHIFT = 0x10;
+    public const int VK_CONTROL = 0x11;
+    public const int VK_MENU = 0x12; // Alt
+    public const int VK_ESCAPE = 0x1B;
+    public const int VK_LSHIFT = 0xA0;
+    public const int VK_RSHIFT = 0xA1;
+    public const int VK_LCONTROL = 0xA2;
+    public const int VK_RCONTROL = 0xA3;
+    public const int VK_LMENU = 0xA4;
+    public const int VK_RMENU = 0xA5;
 
     // SendInput Constants
     public const uint INPUT_KEYBOARD = 1;
@@ -66,6 +77,9 @@ public static class Win32Interop
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int vKey);
@@ -135,7 +149,7 @@ public static class Win32Interop
         public ushort wParamH;
     }
 
-    public static void ApplyOverlayWindowStyles(nint hWnd, bool noActivate)
+    public static void ApplyOverlayWindowStyles(nint hWnd, bool noActivate, bool excludeFromCapture)
     {
         nint exStyle = GetWindowLongPtr(hWnd, GWL_EXSTYLE);
         exStyle |= WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
@@ -147,8 +161,8 @@ public static class Win32Interop
         {
             exStyle &= ~WS_EX_NOACTIVATE;
         }
-        SetWindowDisplayAffinity(hWnd, WDA_EXCLUDEFROMCAPTURE);
         SetWindowLongPtr(hWnd, GWL_EXSTYLE, exStyle);
+        SetWindowDisplayAffinity(hWnd, excludeFromCapture ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
     }
 
     public static void SetNoActivateStyle(nint hWnd, bool noActivate)
@@ -158,5 +172,30 @@ public static class Win32Interop
         SetWindowLongPtr(hWnd, GWL_EXSTYLE, exStyle);
     }
 
-    public static bool IsEscapePressed() => (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+    public static bool IsKeyDown(int vKey) => (GetAsyncKeyState(vKey) & 0x8000) != 0;
+
+    public static bool IsEscapePressed() => IsKeyDown(VK_ESCAPE);
+
+    public static bool AreModifiersDown() =>
+        IsKeyDown(VK_SHIFT) || IsKeyDown(VK_CONTROL) || IsKeyDown(VK_MENU);
+
+    /// <summary>
+    /// Releases commonly held modifier keys so hotkeys (e.g. Alt+Shift+T) do not leave stuck modifiers.
+    /// </summary>
+    public static void ReleaseModifierKeys()
+    {
+        int[] modifiers = [VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU];
+        int inputSize = Marshal.SizeOf<INPUT>();
+        var inputs = new INPUT[modifiers.Length];
+        for (int i = 0; i < modifiers.Length; i++)
+        {
+            inputs[i].type = INPUT_KEYBOARD;
+            inputs[i].U.ki = new KEYBDINPUT
+            {
+                wVk = (ushort)modifiers[i],
+                dwFlags = KEYEVENTF_KEYUP
+            };
+        }
+        SendInput((uint)inputs.Length, inputs, inputSize);
+    }
 }

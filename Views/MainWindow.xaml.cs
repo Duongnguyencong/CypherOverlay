@@ -89,7 +89,7 @@ public partial class MainWindow : Window
         _hwndSource = HwndSource.FromHwnd(_hwnd);
         _hwndSource?.AddHook(WndProc);
 
-        Win32Interop.ApplyOverlayWindowStyles(_hwnd, _settings.NoActivateMode);
+        Win32Interop.ApplyOverlayWindowStyles(_hwnd, _settings.NoActivateMode, _settings.ExcludeFromCapture);
         ApplyCaptureExclusion(_settings.ExcludeFromCapture);
         RegisterGlobalHotkeys();
     }
@@ -140,6 +140,13 @@ public partial class MainWindow : Window
         {
             handled = true;
             return Win32Interop.MA_NOACTIVATE;
+        }
+        else if (msg is Win32Interop.WM_DPICHANGED or Win32Interop.WM_DISPLAYCHANGE)
+        {
+            // Re-apply display affinity after DPI or monitor topology changes
+            Win32Interop.SetWindowDisplayAffinity(
+                _hwnd,
+                _settings.ExcludeFromCapture ? Win32Interop.WDA_EXCLUDEFROMCAPTURE : Win32Interop.WDA_NONE);
         }
 
         return nint.Zero;
@@ -419,7 +426,9 @@ public partial class MainWindow : Window
 
             SetStatus(result.StoppedByEscape
                 ? $"Đã dừng tự gõ bằng ESC ({result.CharactersSent} ký tự)."
-                : $"Tự gõ hoàn tất ({result.CharactersSent} ký tự).");
+                : result.StoppedByFocusChange
+                    ? $"Đã dừng tự gõ vì cửa sổ đích đổi focus ({result.CharactersSent} ký tự)."
+                    : $"Tự gõ hoàn tất ({result.CharactersSent} ký tự).");
         }
         catch (OperationCanceledException)
         {

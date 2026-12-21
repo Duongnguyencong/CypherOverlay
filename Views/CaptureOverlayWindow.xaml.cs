@@ -22,6 +22,13 @@ public partial class CaptureOverlayWindow : Window
     {
         InitializeComponent();
 
+        // Apply WDA_EXCLUDEFROMCAPTURE as soon as HWND is created, before first frame renders
+        SourceInitialized += (_, _) =>
+        {
+            var helper = new WindowInteropHelper(this);
+            Win32Interop.SetWindowDisplayAffinity(helper.Handle, Win32Interop.WDA_EXCLUDEFROMCAPTURE);
+        };
+
         // Span across all connected monitors using WinForms VirtualScreen bounds (converted after Loaded)
         Loaded += OnLoaded;
     }
